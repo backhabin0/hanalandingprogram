@@ -2,115 +2,108 @@ import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { Card } from "@/components/admin/Card";
 import { PageStatusBadge } from "@/components/admin/StatusBadge";
-import { getTemplateMeta } from "@/lib/mock-data";
-import { getLandingPages } from "@/lib/landing-pages";
-import { DeleteLandingPageButton } from "./DeleteLandingPageButton";
-import { ToggleStatusButton } from "./ToggleStatusButton";
+import { GuideSteps, SetupNotice } from "@/components/admin/GuideSteps";
+import { getSiteBusiness } from "@/lib/drain/business";
+import { getAdminDrainRows, getLegacyRows, type AdminDrainRow } from "@/lib/landing-pages";
+import { getPublicDrainIndex } from "@/lib/public-landing-pages";
+import { UnpublishButton } from "./UnpublishButton";
 
-export default async function AdminPagesListPage() {
-  const landingPages = await getLandingPages();
+export default async function PagesListPage() {
+  const { setupMissing } = await getSiteBusiness();
+  if (setupMissing) {
+    return (
+      <div>
+        <PageHeader title="지역 페이지" />
+        <SetupNotice />
+      </div>
+    );
+  }
+
+  const [rows, legacy, visible] = await Promise.all([getAdminDrainRows(), getLegacyRows(), getPublicDrainIndex()]);
+  const visibleIds = new Set(visible.map((p) => p.id));
+  const districts = rows.filter((r) => r.regionLevel === "district");
+  const districtIds = new Set(districts.map((d) => d.id));
+  // 시·구 바로 아래에 그 시·구의 동을 놓는다.
+  const ordered: AdminDrainRow[] = [
+    ...districts.flatMap((d) => [d, ...rows.filter((r) => r.regionLevel === "dong" && r.parentId === d.id)]),
+    ...rows.filter((r) => r.regionLevel === "dong" && !districtIds.has(r.parentId ?? "")),
+  ];
+  const publicCount = rows.filter((r) => r.status === "public").length;
 
   return (
     <div>
       <PageHeader
-        title="랜딩페이지 관리"
-        description={`전체 ${landingPages.length}개의 랜딩페이지`}
+        title="지역 페이지"
+        description={`공개 ${publicCount}개, 비공개 ${rows.length - publicCount}개`}
         actions={
-          <Link
-            href="/admin/pages/new"
-            className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            + 새 페이지 만들기
+          <Link href="/admin/pages/new" className="rounded bg-blue-800 px-4 py-2.5 text-sm font-semibold text-white">
+            지역 추가
           </Link>
         }
       />
+      <GuideSteps />
 
       <Card padded={false}>
-        {landingPages.length === 0 ? (
-          <div className="px-6 py-16 text-center text-sm text-slate-500">
-            아직 생성된 랜딩페이지가 없습니다.{" "}
-            <Link href="/admin/pages/new" className="font-medium text-blue-600 hover:underline">
-              첫 페이지를 만들어보세요.
-            </Link>
-          </div>
+        {ordered.length === 0 ? (
+          <p className="px-6 py-12 text-center text-sm text-slate-600">아직 지역이 없습니다. 시·구를 먼저 추가한 뒤 동을 추가해 주세요.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs font-medium uppercase tracking-wide text-slate-400">
-                  <th className="px-6 py-3.5">업체명</th>
-                  <th className="px-6 py-3.5">URL</th>
-                  <th className="px-6 py-3.5">템플릿</th>
-                  <th className="px-6 py-3.5">상태</th>
-                  <th className="px-6 py-3.5">작성일</th>
-                  <th className="px-6 py-3.5 text-right">관리</th>
+                <tr className="border-b border-slate-200 text-left text-slate-600">
+                  <th className="px-6 py-3 font-medium">지역</th>
+                  <th className="px-6 py-3 font-medium">주소</th>
+                  <th className="px-6 py-3 font-medium">상태</th>
+                  <th className="px-6 py-3 font-medium">할 일</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {landingPages.map((page) => {
-                  const template = getTemplateMeta(page.template);
-                  return (
-                    <tr key={page.id} className="hover:bg-slate-50">
-                      <td className="px-6 py-4">
-                        <p className="font-medium text-slate-900">{page.businessName}</p>
-                        <p className="text-xs text-slate-400">{page.title}</p>
-                      </td>
-                      <td className="px-6 py-4 font-mono text-xs">
-                        {page.status === "public" ? (
-                          <Link
-                            href={`/${page.slug}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline"
-                          >
-                            /{page.slug}
-                          </Link>
-                        ) : (
-                          <span className="text-slate-400">/{page.slug}</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-slate-600">{template?.name ?? page.template}</td>
-                      <td className="px-6 py-4">
-                        <PageStatusBadge status={page.status} />
-                      </td>
-                      <td className="px-6 py-4 text-slate-500">
-                        {new Date(page.createdAt).toLocaleDateString("ko-KR")}
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <Link
-                            href={`/admin/pages/${page.id}/edit`}
-                            className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
-                          >
-                            콘텐츠 편집
-                          </Link>
-                          <Link
-                            href={`/preview/${page.template}`}
-                            target="_blank"
-                            className="rounded-md px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50"
-                          >
-                            미리보기
-                          </Link>
-                          <ToggleStatusButton id={page.id} status={page.status} />
-                          <button
-                            type="button"
-                            disabled
-                            title="다음 단계에서 지원 예정입니다."
-                            className="cursor-not-allowed rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-300"
-                          >
-                            복제
-                          </button>
-                          <DeleteLandingPageButton id={page.id} businessName={page.businessName} />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+              <tbody className="divide-y divide-slate-200">
+                {ordered.map((row) => (
+                  <tr key={row.id}>
+                    <td className={row.regionLevel === "dong" ? "py-3 pl-12 pr-6" : "px-6 py-3 font-semibold"}>
+                      <Link href={`/admin/pages/${row.id}/edit`} className="text-slate-900 underline underline-offset-4">
+                        {row.regionName}
+                      </Link>
+                    </td>
+                    <td className="px-6 py-3 text-slate-600">/{row.slug}</td>
+                    <td className="px-6 py-3">
+                      <PageStatusBadge status={row.status} />
+                      {row.status === "public" && !visibleIds.has(row.id) && (
+                        <p className="mt-1 text-red-700">사례가 없어 손님에게 보이지 않습니다. 사례를 먼저 추가하세요.</p>
+                      )}
+                    </td>
+                    <td className="px-6 py-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Link href={`/admin/pages/${row.id}/edit`} className="text-blue-800 underline underline-offset-4">
+                          고치기
+                        </Link>
+                        {row.status === "public" && <UnpublishButton id={row.id} />}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
       </Card>
+
+      {legacy.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-base font-semibold text-slate-900">보관 중인 예전 글</h2>
+          <p className="mt-1 text-sm text-slate-600">하수구 글이 아니어서 손님에게 보이지 않습니다. 여기에서 공개하거나 지울 수 없습니다.</p>
+          <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
+            {legacy.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center gap-4 px-6 py-3">
+                <span className="text-slate-900">{row.name}</span>
+                <span className="text-slate-600">/{row.slug}</span>
+                <PageStatusBadge status={row.status} />
+                {row.status === "public" && <UnpublishButton id={row.id} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

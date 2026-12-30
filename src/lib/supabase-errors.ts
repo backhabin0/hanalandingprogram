@@ -1,11 +1,20 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 
+export const SETUP_MISSING_MESSAGE =
+  "저장 공간이 아직 없습니다. Supabase에서 setup_drain_landing.sql을 먼저 실행해 주세요.";
+
+/** 표나 칸이 없다는 오류 = setup_drain_landing.sql을 아직 실행하지 않은 상태. */
+export function isSetupMissing(error: { code?: string } | null | undefined): boolean {
+  return ["42P01", "42703", "PGRST204", "PGRST205"].includes(error?.code ?? "");
+}
+
 /**
  * Maps a Postgres/PostgREST error to a safe, generic Korean message.
  * Never surface `error.message`/`error.details` to the client — those can
  * contain raw column/constraint names.
  */
 export function mapSupabaseError(error: PostgrestError): string {
+  if (isSetupMissing(error)) return SETUP_MISSING_MESSAGE;
   if (error.code === "23505") return "이미 사용 중인 값입니다.";
   if (error.code === "23503") return "연결된 데이터를 찾을 수 없습니다.";
   if (error.code === "42501") return "저장 권한을 확인해주세요.";

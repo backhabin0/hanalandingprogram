@@ -1,6 +1,5 @@
 /**
- * Upload-time image validation shared by every image slot (logo, hero,
- * product, case, gallery, OG). Never trusts `File.type` or the filename
+ * Upload-time image validation shared by every image slot (hero, case). Never trusts `File.type` or the filename
  * extension alone — both are trivially spoofable (rename a `.txt` to
  * `.jpg`) — so the actual bytes are sniffed for a known magic number.
  *
@@ -19,12 +18,8 @@ interface ImageTypeInfo {
 
 /** Named upload slots, each with its own recommended-and-enforced size ceiling. */
 export const IMAGE_SLOT_MAX_BYTES = {
-  logo: 3 * 1024 * 1024,
   hero: 10 * 1024 * 1024,
-  product: 10 * 1024 * 1024,
   case: 10 * 1024 * 1024,
-  gallery: 10 * 1024 * 1024,
-  og: 5 * 1024 * 1024,
 } as const;
 
 export type ImageSlot = keyof typeof IMAGE_SLOT_MAX_BYTES;

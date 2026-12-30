@@ -32,11 +32,11 @@ const verification: Metadata["verification"] | undefined =
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: {
-    default: "Hana LP Studio",
-    template: "%s | Hana LP Studio",
+    default: "하수구 막힘·배관 뚫음",
+    template: "%s",
   },
   description:
-    "업종별 웹형 랜딩페이지를 자동으로 생성하고 관리하는 랜딩페이지 CMS.",
+    "하수구 막힘·배관 뚫음 안내 페이지",
   verification,
 };
 

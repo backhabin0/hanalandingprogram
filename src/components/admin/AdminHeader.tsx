@@ -16,9 +16,6 @@ export function AdminHeader({ email }: { email: string }) {
         </Link>
         <div className="h-6 w-px bg-slate-200" />
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
-            관
-          </div>
           <div className="leading-tight">
             <p className="text-sm font-medium text-slate-900">관리자</p>
             <p className="text-[11px] text-slate-400">{email}</p>

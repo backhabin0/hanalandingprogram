@@ -8,14 +8,7 @@ interface ImageActionResult {
   url?: string | null;
 }
 
-/**
- * One upload/replace/remove widget for a single-image slot (logo, hero,
- * product representative image, case image, OG image). Calls its bound
- * Server Actions directly as plain async functions — no `<form>` involved,
- * so this can be dropped inside another component's existing `<form>`
- * (e.g. one row of ProductsEditor's per-product form) without creating an
- * invalid nested `<form>`.
- */
+/** 사진 한 장을 올리고, 바꾸고, 빼는 칸. 저장 버튼과 따로 바로 저장된다. */
 export function ImageUploadField({
   label,
   hint,
@@ -84,7 +77,7 @@ export function ImageUploadField({
 
       <div className="flex items-center gap-3">
         <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50">
-          {url ? "이미지 교체" : "이미지 업로드"}
+          {url ? "사진 바꾸기" : "사진 올리기"}
           <input
             ref={inputRef}
             type="file"
@@ -101,7 +94,7 @@ export function ImageUploadField({
             disabled={pending}
             className="text-xs font-medium text-rose-600 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            삭제
+            사진 빼기
           </button>
         )}
         {pending && <span className="text-xs text-slate-400">처리 중...</span>}

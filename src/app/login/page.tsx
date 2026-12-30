@@ -23,7 +23,7 @@ export default async function LoginPage() {
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-blue-600 text-lg font-bold text-white">
             H
           </div>
-          <h1 className="mt-4 text-xl font-semibold text-slate-900">Hana LP Studio 관리자</h1>
+          <h1 className="mt-4 text-xl font-semibold text-slate-900">하수구 페이지 관리자</h1>
           <p className="mt-1 text-sm text-slate-500">관리자 계정으로 로그인하세요.</p>
         </div>
 

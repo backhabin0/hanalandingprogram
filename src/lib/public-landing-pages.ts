@@ -1,337 +1,157 @@
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { Database } from "@/lib/supabase/database.types";
-import {
-  mapCaseRow,
-  mapCompanyInfoRow,
-  mapFaqRow,
-  mapFeatureRow,
-  mapGalleryImageRow,
-  mapMetricRow,
-  mapPageRow,
-  mapProcessStepRow,
-  mapProductImageRow,
-  mapProductRow,
-  mapSeoSettingsRow,
-  mapSpecificationRow,
-} from "@/lib/landing-pages";
-import type { LandingPage, LandingProduct } from "@/types/landing";
+import { isSetupMissing } from "@/lib/supabase-errors";
+import { mapDrainPage, mapPageLink } from "@/lib/landing-pages";
+import { placeName } from "@/lib/drain/seo";
+import type { DrainPage, DrainPageLink } from "@/types/drain";
 
 /**
- * Public-only reads for the `/[slug]` route.
+ * 손님에게 보이는 페이지를 읽는 곳.
  *
- * Deliberately separate from `src/lib/landing-pages.ts`'s admin helpers:
- * `createSupabaseServerClient()` carries whatever auth cookie is on the
- * request, and `002_auth_rls.sql` grants `authenticated` a `for all
- * using(true)` policy on every one of these tables. That means an admin
- * browsing `/[slug]` while logged in would have a private page's row (and
- * its children) pass RLS. Every query here re-applies the public-visibility
- * rule in the query itself (`status = 'public'`, `is_active = true`) so the
- * result is the same regardless of who is holding the session cookie — RLS
- * is the first defense, this filter is the second.
+ * 관리자가 로그인한 채로 공개 페이지를 열면 비공개 글도 DB 권한을 통과한다.
+ * 그래서 모든 조회에 공개 조건을 직접 넣는다.
+ *
+ * 보이는 조건은 `getPublicDrainIndex` 한 곳에서만 정한다.
+ * 페이지, 내부 링크, 첫 화면, sitemap이 모두 이 목록을 쓰므로 서로 어긋나지 않는다.
  */
 
-const CHILD_ORDER = { ascending: true } as const;
+const ASC = { ascending: true } as const;
+/** PostgREST는 한 번에 최대 1000줄을 준다. */
+const PAGE_SIZE = 1000;
 
-type LandingPageRow = Database["public"]["Tables"]["landing_pages"]["Row"];
-type LandingProductRow = Database["public"]["Tables"]["landing_products"]["Row"];
-type LandingFeatureRow = Database["public"]["Tables"]["landing_features"]["Row"];
-type LandingMetricRow = Database["public"]["Tables"]["landing_metrics"]["Row"];
-type LandingSpecificationRow = Database["public"]["Tables"]["landing_specifications"]["Row"];
-type LandingFaqRow = Database["public"]["Tables"]["landing_faqs"]["Row"];
-type LandingProcessStepRow = Database["public"]["Tables"]["landing_process_steps"]["Row"];
-type LandingCompanyInfoRow = Database["public"]["Tables"]["landing_company_info"]["Row"];
-type LandingSeoSettingsRow = Database["public"]["Tables"]["landing_page_seo_settings"]["Row"];
-type LandingCaseRow = Database["public"]["Tables"]["landing_cases"]["Row"];
-type LandingProductImageRow = Database["public"]["Tables"]["landing_product_images"]["Row"];
-type LandingGalleryImageRow = Database["public"]["Tables"]["landing_gallery_images"]["Row"];
-
-/**
- * A real Supabase/PostgREST failure (network, malformed query, etc.) is
- * never shown to the visitor — log the diagnostic server-side and throw a
- * sanitized error so it can't leak table/column names or query internals.
- */
 function failLoad(context: string, error: { code?: string; message: string }): never {
   console.error(`[public-landing-pages] ${context} failed:`, error.code, error.message);
   throw new Error("공개 페이지를 불러오는 중 문제가 발생했습니다.");
 }
 
-async function getPublicLandingPageBySlug(slug: string): Promise<LandingPageRow | null> {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_pages")
-    .select("*")
-    .eq("slug", slug)
-    .eq("status", "public")
-    .maybeSingle();
-
-  if (error) failLoad("landing_pages", error);
-  return data;
-}
-
-async function getPublicProducts(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_products")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_products", error);
-  return ((data ?? []) as LandingProductRow[]).map(mapProductRow);
-}
-
-async function getPublicFeatures(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_features")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_features", error);
-  return ((data ?? []) as LandingFeatureRow[]).map(mapFeatureRow);
-}
-
-async function getPublicMetrics(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_metrics")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_metrics", error);
-  return ((data ?? []) as LandingMetricRow[]).map(mapMetricRow);
-}
-
-async function getPublicSpecifications(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_specifications")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_specifications", error);
-  return ((data ?? []) as LandingSpecificationRow[]).map(mapSpecificationRow);
-}
-
-async function getPublicFaqs(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_faqs")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_faqs", error);
-  return ((data ?? []) as LandingFaqRow[]).map(mapFaqRow);
-}
-
-async function getPublicProcessSteps(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_process_steps")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_process_steps", error);
-  return ((data ?? []) as LandingProcessStepRow[]).map(mapProcessStepRow);
-}
-
-async function getPublicCompanyInfo(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_company_info")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .maybeSingle();
-
-  if (error) failLoad("landing_company_info", error);
-  return data ? mapCompanyInfoRow(data as LandingCompanyInfoRow) : null;
-}
-
-async function getPublicSeoSettings(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_page_seo_settings")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .maybeSingle();
-
-  if (error) failLoad("landing_page_seo_settings", error);
-  return data ? mapSeoSettingsRow(data as LandingSeoSettingsRow) : null;
-}
-
-async function getPublicCases(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_cases")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_cases", error);
-  return ((data ?? []) as LandingCaseRow[]).map(mapCaseRow);
-}
-
-async function getPublicProductImages(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_product_images")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_product_images", error);
-  const grouped: Record<string, ReturnType<typeof mapProductImageRow>[]> = {};
-  for (const row of (data ?? []) as LandingProductImageRow[]) {
-    (grouped[row.product_id] ??= []).push(mapProductImageRow(row));
-  }
-  return grouped;
-}
-
-async function getPublicGalleryImages(landingPageId: string) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("landing_gallery_images")
-    .select("*")
-    .eq("landing_page_id", landingPageId)
-    .eq("is_active", true)
-    .order("sort_order", CHILD_ORDER)
-    .order("created_at", CHILD_ORDER);
-
-  if (error) failLoad("landing_gallery_images", error);
-  return ((data ?? []) as LandingGalleryImageRow[]).map(mapGalleryImageRow);
-}
-
 /**
- * Everything the `/[slug]` route needs for one public landing page, or
- * `null` if the slug doesn't exist / isn't public. Wrapped in React `cache`
- * so `generateMetadata` and the page component — both calling this with the
- * same slug in the same request — share one set of queries instead of
- * fetching twice; the cache is per-request only, so an admin publish/
- * unpublish is reflected on the very next request.
+ * 손님에게 보일 하수구 페이지 목록.
+ * - 동: 공개 상태이고, 보이는 사례가 1개 이상
+ * - 시·구: 공개 상태이고, 자기 사례가 있거나 보이는 동이 1개 이상
  */
-export const getPublicLandingPageFullBySlug = cache(
-  async (slug: string): Promise<LandingPage | null> => {
-    const row = await getPublicLandingPageBySlug(slug);
-    if (!row) return null;
+export const getPublicDrainIndex = cache(async (): Promise<DrainPageLink[]> => {
+  const supabase = await createSupabaseServerClient();
 
-    const page = mapPageRow(row as LandingPageRow);
-
-    const [products, features, metrics, specifications, faqs, processSteps, companyInfo, seo, cases, productImagesByProductId, galleryImages] =
-      await Promise.all([
-        getPublicProducts(page.id),
-        getPublicFeatures(page.id),
-        getPublicMetrics(page.id),
-        getPublicSpecifications(page.id),
-        getPublicFaqs(page.id),
-        getPublicProcessSteps(page.id),
-        getPublicCompanyInfo(page.id),
-        getPublicSeoSettings(page.id),
-        getPublicCases(page.id),
-        getPublicProductImages(page.id),
-        getPublicGalleryImages(page.id),
-      ]);
-
-    const productsWithImages: LandingProduct[] = products.map((product) => ({
-      ...product,
-      images: productImagesByProductId[product.id] ?? [],
-    }));
-
-    return {
-      ...page,
-      products: productsWithImages,
-      features,
-      metrics,
-      specifications,
-      faqs,
-      processSteps,
-      companyInfo: companyInfo ?? undefined,
-      seo: seo ?? undefined,
-      cases,
-      galleryImages,
-    };
+  const pages: DrainPageLink[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("landing_pages")
+      .select("*")
+      .eq("page_kind", "drain")
+      .eq("status", "public")
+      .order("region_name", ASC)
+      .order("id", ASC)
+      .range(from, from + PAGE_SIZE - 1);
+    if (isSetupMissing(error)) return [];
+    if (error) failLoad("landing_pages index", error);
+    pages.push(...(data ?? []).map(mapPageLink));
+    if ((data ?? []).length < PAGE_SIZE) break;
   }
-);
+  if (pages.length === 0) return [];
 
-/**
- * The minimal lookup both `createConsultationRequestAction` (Stage 11) and
- * `POST /api/analytics` (Stage 12) need: confirms the slug is a real,
- * currently-public page, lists which product ids are valid to attach a
- * consultation/event to (active products of that page only), and carries
- * `businessName` + each product's `name`/`itemType` so the Stage 11
- * notification email can be built without a second, anon-SELECT-requiring
- * round trip. Deliberately not the full `getPublicLandingPageFullBySlug` —
- * that fetches every child table (FAQs, specs, gallery, ...) neither caller
- * needs, on every form submission / analytics ping.
- */
-export async function getPublicLandingPageContext(slug: string): Promise<{
-  id: string;
-  businessName: string;
-  products: { id: string; name: string; itemType: LandingProduct["itemType"] }[];
-} | null> {
-  const row = await getPublicLandingPageBySlug(slug);
-  if (!row) return null;
+  const withCases = new Set<string>();
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("landing_cases")
+      .select("landing_page_id")
+      .eq("is_active", true)
+      .order("id", ASC)
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) failLoad("landing_cases index", error);
+    for (const row of data ?? []) withCases.add(row.landing_page_id);
+    if ((data ?? []).length < PAGE_SIZE) break;
+  }
 
-  const products = await getPublicProducts(row.id);
+  const dongs = pages.filter((p) => p.regionLevel === "dong" && withCases.has(p.id));
+  const parentsOfVisible = new Set(dongs.map((p) => p.parentId));
+  const districts = pages.filter(
+    (p) => p.regionLevel === "district" && (withCases.has(p.id) || parentsOfVisible.has(p.id))
+  );
+  return [...districts, ...dongs];
+});
+
+export interface PageLinks {
+  parent: DrainPageLink | null;
+  /** 시·구 페이지에 보여 줄 하위 동. */
+  children: DrainPageLink[];
+  /** 동 페이지에 보여 줄 이웃 동. 고른 것이 없으면 같은 시·구의 다른 동. */
+  neighbors: DrainPageLink[];
+  neighborsAreChosen: boolean;
+}
+
+export function buildPageLinks(page: DrainPageLink, index: DrainPageLink[]): PageLinks {
+  const others = index.filter((p) => p.id !== page.id);
+  const dongs = others.filter((p) => p.regionLevel === "dong");
+  // 한쪽에서만 골라도 양쪽에서 서로 연결한다.
+  const chosen = dongs.filter((p) => page.neighborIds.includes(p.id) || p.neighborIds.includes(page.id));
+  const siblings = page.parentId ? dongs.filter((p) => p.parentId === page.parentId) : [];
   return {
-    id: row.id,
-    businessName: row.business_name,
-    products: products.map((p) => ({ id: p.id, name: p.name, itemType: p.itemType })),
+    parent: others.find((p) => p.id === page.parentId) ?? null,
+    children: page.regionLevel === "district" ? dongs.filter((p) => p.parentId === page.id) : [],
+    neighbors: page.regionLevel === "dong" ? (chosen.length > 0 ? chosen : siblings) : [],
+    neighborsAreChosen: chosen.length > 0,
   };
 }
 
-/**
- * Every public landing page eligible for `/sitemap.xml` — Stage 13's
- * inclusion rule: `status = 'public'` AND its SEO settings row (if any)
- * doesn't have `seo_noindex = true`. A page with no SEO settings row yet is
- * indexable by default (Stage 8's fallback), so it's included too.
- *
- * Two plain queries rather than an embedded PostgREST select, matching the
- * per-table style already used by every other function in this file.
- */
-export async function getPublicSitemapEntries(): Promise<{ slug: string; updatedAt: string }[]> {
+export interface PublicDrainPage {
+  page: DrainPage;
+  parentName: string | null;
+  links: PageLinks;
+}
+
+export const getPublicDrainPage = cache(async (slug: string): Promise<PublicDrainPage | null> => {
+  const index = await getPublicDrainIndex();
+  const link = index.find((p) => p.slug === slug);
+  if (!link) return null;
+
   const supabase = await createSupabaseServerClient();
+  const [row, seo, cases, faqs] = await Promise.all([
+    supabase.from("landing_pages").select("*").eq("id", link.id).eq("status", "public").maybeSingle(),
+    supabase
+      .from("landing_page_seo_settings")
+      .select("seo_title, seo_description")
+      .eq("landing_page_id", link.id)
+      .maybeSingle(),
+    supabase
+      .from("landing_cases")
+      .select("*")
+      .eq("landing_page_id", link.id)
+      .eq("is_active", true)
+      .order("sort_order", ASC)
+      .order("created_at", ASC),
+    supabase
+      .from("landing_faqs")
+      .select("*")
+      .eq("landing_page_id", link.id)
+      .eq("is_active", true)
+      .order("sort_order", ASC)
+      .order("created_at", ASC),
+  ]);
+  const failed = row.error ?? seo.error ?? cases.error ?? faqs.error;
+  if (failed) failLoad("page detail", failed);
+  if (!row.data) return null;
 
-  const { data: pages, error: pagesError } = await supabase
-    .from("landing_pages")
-    .select("id, slug, updated_at")
-    .eq("status", "public");
-  if (pagesError) failLoad("sitemap landing_pages", pagesError);
-  if (!pages || pages.length === 0) return [];
+  return {
+    page: mapDrainPage(row.data, seo.data, cases.data ?? [], faqs.data ?? []),
+    // 시·구 이름은 저장할 때 region 칸에 같이 적어 둔다. 시·구 페이지가 비공개여도 이름은 보인다.
+    parentName: row.data.region,
+    links: buildPageLinks(link, index),
+  };
+});
 
-  const { data: seoRows, error: seoError } = await supabase
-    .from("landing_page_seo_settings")
-    .select("landing_page_id, seo_noindex")
-    .in(
-      "landing_page_id",
-      pages.map((p) => p.id)
-    );
-  if (seoError) failLoad("sitemap landing_page_seo_settings", seoError);
+/** 상담 접수와 통계 기록이 쓰는 확인용 조회. 보이는 페이지일 때만 값을 준다. */
+export async function getPublicLandingPageContext(slug: string): Promise<{
+  id: string;
+  businessName: string;
+  products: { id: string; name: string; itemType: "product" | "service" }[];
+} | null> {
+  const index = await getPublicDrainIndex();
+  const link = index.find((p) => p.slug === slug);
+  if (!link) return null;
+  const parent = index.find((p) => p.id === link.parentId);
+  return { id: link.id, businessName: placeName(link.regionName, parent?.regionName), products: [] };
+}
 
-  const noindexIds = new Set((seoRows ?? []).filter((row) => row.seo_noindex).map((row) => row.landing_page_id));
-
-  return pages
-    .filter((page) => !noindexIds.has(page.id))
-    .map((page) => ({ slug: page.slug, updatedAt: page.updated_at }));
+export async function getPublicSitemapEntries(): Promise<{ slug: string; updatedAt: string }[]> {
+  return (await getPublicDrainIndex()).map(({ slug, updatedAt }) => ({ slug, updatedAt }));
 }

@@ -1,61 +1,129 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { templates } from "@/lib/mock-data";
+import { getPublicDrainIndex } from "@/lib/public-landing-pages";
+import { getSiteBusiness } from "@/lib/drain/business";
+import { missingBusinessFields } from "@/lib/drain/checks";
+import { DEFAULT_PRICE_BASIS, buildDescription } from "@/lib/drain/seo";
+import { absoluteUrl } from "@/lib/seo/site-url";
+import { buildJsonLd } from "@/lib/seo/structured-data";
+import { StructuredData } from "@/components/landing/StructuredData";
+import { BusinessInfo, SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
+import { toTelHref } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-  robots: { index: true, follow: true },
-};
+export const dynamic = "force-dynamic";
 
-export default function Home() {
-  return (
-    <div className="flex flex-1 flex-col bg-slate-950 text-white">
-      <main className="mx-auto flex w-full max-w-[1000px] flex-1 flex-col justify-center px-6 py-24">
-        <span className="text-sm font-semibold uppercase tracking-wide text-blue-400">
-          Hana LP Studio
-        </span>
-        <h1 className="mt-4 max-w-2xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-          업종별 웹형 랜딩페이지를 자동으로 생성하고 관리하는 CMS
-        </h1>
-        <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-400">
-          업체 정보, 제품/서비스, 사례, FAQ를 입력하면 SEO가 적용된 랜딩페이지가
-          자동으로 만들어집니다.
-        </p>
+/** 상호, 전화, 주소, 영업시간이 다 있어야 첫 화면을 검색에 올린다. */
+async function load() {
+  const [{ business }, index] = await Promise.all([getSiteBusiness(), getPublicDrainIndex()]);
+  const districts = index.filter((p) => p.regionLevel === "district");
+  const areas = districts.map((p) => p.regionName).slice(0, 2).join("·");
+  return {
+    business,
+    index,
+    districts,
+    ready: missingBusinessFields(business).length === 0,
+    title: `하수구 막힘·배관 뚫음 | ${business.name}`,
+    description: buildDescription(areas || business.name, business),
+  };
+}
 
-        <div className="mt-10 flex flex-wrap gap-3">
-          <Link
-            href="/admin"
-            className="rounded-lg bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            관리자 대시보드로 이동
-          </Link>
-          <Link
-            href="/admin/templates"
-            className="rounded-lg border border-white/20 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10"
-          >
-            템플릿 둘러보기
-          </Link>
-        </div>
+export async function generateMetadata(): Promise<Metadata> {
+  const { ready, title, description } = await load();
+  if (!ready) return { title: { absolute: "준비 중입니다" }, robots: { index: false, follow: true } };
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: absoluteUrl("/") },
+    robots: { index: true, follow: true },
+    openGraph: { title, description, url: absoluteUrl("/"), type: "website", locale: "ko_KR" },
+  };
+}
 
-        <div className="mt-16 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {templates.map((template) => (
-            <Link
-              key={template.id}
-              href={`/preview/${template.id}`}
-              className="rounded-xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-white/20 hover:bg-white/[0.06]"
-            >
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {template.nameEn}
-              </p>
-              <p className="mt-1.5 text-base font-semibold text-white">{template.name}</p>
-              <p className="mt-2 text-sm leading-relaxed text-slate-400">{template.purpose}</p>
-              <span className="mt-4 inline-block text-sm font-medium text-blue-400">
-                미리보기 →
-              </span>
-            </Link>
-          ))}
-        </div>
+export default async function HomePage() {
+  const { business, index, districts, ready, title, description } = await load();
+
+  if (!ready) {
+    return (
+      <main className="mx-auto max-w-3xl px-5 py-24">
+        <h1 className="text-3xl font-bold text-slate-900">준비 중입니다</h1>
+        <p className="mt-4 text-slate-700">하수구 막힘·배관 뚫음 안내 페이지를 준비하고 있습니다.</p>
       </main>
+    );
+  }
+
+  const dongs = index.filter((p) => p.regionLevel === "dong");
+  const orphanDongs = dongs.filter((p) => !districts.some((d) => d.id === p.parentId));
+  const services = business.services.filter((s) => s.name.trim());
+
+  return (
+    <div className="bg-white text-slate-800">
+      <StructuredData data={buildJsonLd({ business, path: "/", title, description })} />
+      <SiteHeader business={business} />
+      <main className="mx-auto max-w-3xl px-5 py-12">
+        <h1 className="text-3xl font-bold leading-tight text-slate-900 sm:text-4xl">하수구 막힘·배관 뚫음</h1>
+        <p className="mt-4 text-lg leading-relaxed">막힌 위치와 증상을 전화로 알려 주세요.</p>
+        <a href={toTelHref(business.phone)} className="mt-6 inline-block rounded bg-blue-800 px-6 py-3 text-lg font-semibold text-white hover:bg-blue-900">
+          전화 {business.phone}
+        </a>
+
+        {services.length > 0 && (
+          <section className="mt-12 border-t border-slate-200 pt-12">
+            <h2 className="text-2xl font-bold text-slate-900">서비스</h2>
+            <ul className="mt-5 space-y-5">
+              {services.map((service) => (
+                <li key={service.name}>
+                  <h3 className="text-lg font-semibold text-slate-900">{service.name}</h3>
+                  {service.description && <p className="mt-1 whitespace-pre-line leading-relaxed">{service.description}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="mt-12 border-t border-slate-200 pt-12">
+          <h2 className="text-2xl font-bold text-slate-900">가격 기준</h2>
+          <p className="mt-5 whitespace-pre-line leading-relaxed">{business.priceBasis.trim() || DEFAULT_PRICE_BASIS}</p>
+        </section>
+
+        {index.length > 0 && (
+          <section className="mt-12 border-t border-slate-200 pt-12">
+            <h2 className="text-2xl font-bold text-slate-900">출동 지역</h2>
+            <ul className="mt-5 space-y-6">
+              {districts.map((district) => (
+                <li key={district.id}>
+                  <Link href={`/${district.slug}`} prefetch={false} className="text-lg font-semibold text-blue-800 underline underline-offset-4">
+                    {district.regionName} 하수구 막힘
+                  </Link>
+                  <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                    {dongs
+                      .filter((dong) => dong.parentId === district.id)
+                      .map((dong) => (
+                        <li key={dong.id}>
+                          <Link href={`/${dong.slug}`} prefetch={false} className="text-blue-800 underline underline-offset-4">
+                            {dong.regionName} 하수구 막힘
+                          </Link>
+                        </li>
+                      ))}
+                  </ul>
+                </li>
+              ))}
+              {orphanDongs.map((dong) => (
+                <li key={dong.id}>
+                  <Link href={`/${dong.slug}`} prefetch={false} className="text-blue-800 underline underline-offset-4">
+                    {dong.regionName} 하수구 막힘
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="mt-12 border-t border-slate-200 pt-12">
+          <h2 className="mb-5 text-2xl font-bold text-slate-900">업체 정보</h2>
+          <BusinessInfo business={business} />
+        </section>
+      </main>
+      <SiteFooter business={business} />
     </div>
   );
 }

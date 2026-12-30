@@ -118,9 +118,9 @@ export default async function AdminConsultationsPage({ searchParams }: { searchP
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs font-medium uppercase tracking-wide text-slate-400">
                   <th className="px-6 py-3.5">접수일</th>
-                  <th className="px-6 py-3.5">업체명 / slug</th>
+                  <th className="px-6 py-3.5">지역 / 주소</th>
                   <th className="px-6 py-3.5">문의 유형</th>
-                  <th className="px-6 py-3.5">제품/서비스</th>
+                  <th className="px-6 py-3.5">서비스</th>
                   <th className="px-6 py-3.5">이름</th>
                   <th className="px-6 py-3.5">전화번호</th>
                   <th className="px-6 py-3.5">회사명</th>
@@ -145,7 +145,7 @@ export default async function AdminConsultationsPage({ searchParams }: { searchP
                     </td>
                     <td className="px-6 py-4 text-slate-600">{INQUIRY_TYPE_LABEL[c.inquiryType]}</td>
                     <td className="px-6 py-4 text-slate-600">
-                      {c.productId ? c.productName ?? "삭제된 제품/서비스" : "전체 상담"}
+                      {c.productId ? c.productName ?? "삭제된 서비스" : "전체 상담"}
                     </td>
                     <td className="px-6 py-4 font-medium text-slate-900">{c.name}</td>
                     <td className="px-6 py-4 text-slate-600">

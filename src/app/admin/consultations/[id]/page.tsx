@@ -54,7 +54,7 @@ export default async function AdminConsultationDetailPage({ params }: { params: 
 
         <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
           <Field label="접수시간">{formatDateTime(consultation.createdAt)}</Field>
-          <Field label="업체명">
+          <Field label="지역">
             {consultation.businessName ? (
               <>
                 {consultation.businessName}{" "}
@@ -65,8 +65,8 @@ export default async function AdminConsultationDetailPage({ params }: { params: 
             )}
           </Field>
           <Field label="문의 유형">{INQUIRY_TYPE_LABEL[consultation.inquiryType]}</Field>
-          <Field label="제품/서비스">
-            {consultation.productId ? (consultation.productName ?? <span className="text-slate-400">삭제된 제품/서비스</span>) : "전체 상담"}
+          <Field label="서비스">
+            {consultation.productId ? (consultation.productName ?? <span className="text-slate-400">삭제된 서비스</span>) : "전체 상담"}
           </Field>
           <Field label="이름">{consultation.name}</Field>
           <Field label="전화번호">

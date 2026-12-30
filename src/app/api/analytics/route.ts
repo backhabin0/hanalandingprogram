@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   if (productId !== null && !page.products.some((p) => p.id === productId)) {
     // Different page's product, inactive product, or nonexistent — all
     // rejected the same way; never silently drop to a page-only event.
-    return NextResponse.json({ error: "잘못된 제품 정보입니다." }, { status: 400 });
+    return NextResponse.json({ error: "잘못된 서비스 정보입니다." }, { status: 400 });
   }
 
   try {

@@ -1,53 +1,22 @@
 import type { MetadataRoute } from "next";
-import { unstable_rethrow } from "next/navigation";
 import { getSiteUrl } from "@/lib/seo/site-url";
 import { getPublicSitemapEntries } from "@/lib/public-landing-pages";
+import { getSiteBusiness } from "@/lib/drain/business";
+import { missingBusinessFields } from "@/lib/drain/checks";
 
 /**
- * Stage 13: `/sitemap.xml`. Always built against `NEXT_PUBLIC_SITE_URL`
- * (the apex `hanapage.co.kr`, never `www.`/`*.vercel.app`/`localhost`) via
- * `getSiteUrl()` — the same base every canonical/OG URL already uses.
- *
- * `getPublicSitemapEntries()` reads through `createSupabaseServerClient()`,
- * which calls `cookies()` — a Request-time API — so Next.js already treats
- * this route as dynamic (no explicit `dynamic`/`revalidate` export needed);
- * a page published/unpublished in the admin is reflected on the next crawl.
- *
- * A transient Supabase failure here must not turn `/sitemap.xml` into an
- * uncaught 500, nor silently ship an empty sitemap that would tell search
- * engines to drop every known URL. On failure this logs server-side and
- * falls back to just the home entry (the one URL that needs no DB read) —
- * degraded, but never wrong.
+ * /sitemap.xml. 요청마다 만들기 때문에 공개·비공개를 바꾸면 바로 반영된다.
+ * 손님에게 보이는 페이지만 넣는다(`getPublicDrainIndex`와 같은 목록).
+ * DB를 못 읽으면 오류를 그대로 낸다. 빈 sitemap을 정상처럼 내보내면
+ * 검색 로봇이 페이지가 모두 없어진 것으로 볼 수 있다.
  */
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getSiteUrl();
-
-  const homeEntry: MetadataRoute.Sitemap[number] = {
-    url: baseUrl,
-    changeFrequency: "weekly",
-    priority: 1,
-  };
-
-  let entries: { slug: string; updatedAt: string }[] = [];
-  try {
-    entries = await getPublicSitemapEntries();
-  } catch (err) {
-    // `getPublicSitemapEntries` reads through `cookies()`, which — outside
-    // an actual request (e.g. `next build`'s static-shell attempt) — throws
-    // Next's own internal "needs dynamic rendering" signal, not a real
-    // failure. That must be rethrown and handled by Next itself, never
-    // treated as a Supabase outage; only a genuine DB/network error should
-    // fall through to the degraded (home-only) sitemap below.
-    unstable_rethrow(err);
-    console.error("[sitemap] failed to load public landing pages:", err instanceof Error ? err.message : "unknown");
-  }
-
-  const pageEntries: MetadataRoute.Sitemap = entries.map((entry) => ({
-    url: `${baseUrl}/${entry.slug}`,
-    lastModified: new Date(entry.updatedAt),
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
-
-  return [homeEntry, ...pageEntries];
+  const [entries, { business }] = await Promise.all([getPublicSitemapEntries(), getSiteBusiness()]);
+  return [
+    ...(missingBusinessFields(business).length === 0 ? [{ url: baseUrl }] : []),
+    ...entries.map((entry) => ({ url: `${baseUrl}/${entry.slug}`, lastModified: new Date(entry.updatedAt) })),
+  ];
 }

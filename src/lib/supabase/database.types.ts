@@ -1,5 +1,5 @@
 /**
- * Hand-authored types mirroring `supabase/migrations/001_create_landing_page_schema.sql`.
+ * Hand-authored types mirroring `supabase/migrations/*.sql` and `supabase/setup_drain_landing.sql`.
  *
  * Stage 2 only defined `Row` shapes (read-only query helpers didn't need
  * more). Stage 4 adds `Insert`/`Update` for every table so `.insert()`/
@@ -34,6 +34,13 @@ type LandingPageRow = {
   price_unit: string | null;
   price_description: string | null;
   trust_badges: string[] | null;
+  page_kind: string;
+  region_level: string | null;
+  region_name: string | null;
+  parent_page_id: string | null;
+  neighbor_page_ids: string[];
+  arrival_note: string | null;
+  main_image_alt: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -188,6 +195,7 @@ type LandingCaseRow = {
   industry: string | null;
   case_date: string | null;
   image_url: string | null;
+  image_alt: string | null;
   sort_order: number;
   is_active: boolean;
   created_at: string;
@@ -260,6 +268,21 @@ type LandingPageEventInsert = Pick<LandingPageEventRow, "event_type"> &
   Partial<Omit<LandingPageEventRow, "event_type">>;
 type LandingPageEventUpdate = Partial<LandingPageEventRow>;
 
+type SiteBusinessRow = {
+  id: number;
+  name: string | null;
+  phone: string | null;
+  address: string | null;
+  business_hours: string | null;
+  kakao_url: string | null;
+  representative_name: string | null;
+  business_number: string | null;
+  price_basis: string | null;
+  services: { name: string; description: string }[];
+  created_at: string;
+  updated_at: string;
+};
+
 export type Database = {
   // Without this marker, @supabase/supabase-js's SupabaseClient generic
   // silently resolves `.insert()`/`.update()` payload types to `never`
@@ -277,6 +300,12 @@ export type Database = {
     Views: Record<string, never>;
     Functions: Record<string, never>;
     Tables: {
+      site_business: {
+        Row: SiteBusinessRow;
+        Insert: Partial<SiteBusinessRow>;
+        Update: Partial<SiteBusinessRow>;
+        Relationships: [];
+      };
       landing_pages: {
         Row: LandingPageRow;
         Insert: LandingPageInsert;

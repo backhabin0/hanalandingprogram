@@ -70,10 +70,9 @@ function subjectFor(params: ConsultationNotificationParams): string {
 
 function buildRows(params: ConsultationNotificationParams, createdAtLabel: string): [string, string][] {
   return [
-    ["업체명", params.businessName],
+    ["지역", params.businessName],
     ["페이지", `/${params.slug}`],
     ["문의 유형", INQUIRY_TYPE_LABEL[params.inquiryType]],
-    ["제품/서비스", params.productName ?? "전체 상담"],
     ["이름", params.name],
     ["전화번호", params.phone],
     ["이메일", params.email ?? "-"],

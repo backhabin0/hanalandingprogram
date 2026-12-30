@@ -20,8 +20,8 @@ export const ANALYTICS_EVENT_LABEL: Record<AnalyticsEventType, string> = {
   page_view: "페이지 조회",
   phone_click: "전화 클릭",
   kakao_click: "카카오 클릭",
-  product_cta_click: "제품 CTA 클릭",
-  quote_cta_click: "견적 CTA 클릭",
+  product_cta_click: "서비스 버튼 클릭",
+  quote_cta_click: "견적 버튼 클릭",
 };
 
 const SLUG_MAX_LENGTH = 200;
@@ -61,7 +61,7 @@ export function validateAnalyticsTrackRequest(
   }
   if (productId !== undefined && productId !== null) {
     if (typeof productId !== "string" || !isValidUuid(productId)) {
-      return { ok: false, error: "잘못된 제품 정보입니다." };
+      return { ok: false, error: "잘못된 서비스 정보입니다." };
     }
   }
 

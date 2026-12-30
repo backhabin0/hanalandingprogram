@@ -65,7 +65,7 @@ export async function createConsultationRequestAction(
     // Either a different page's product id, an inactive product, or one
     // that never existed — all treated the same: reject, don't silently
     // drop to landing_page-only.
-    return { ok: false, error: "선택하신 제품/서비스를 확인할 수 없습니다. 다시 선택해주세요." };
+    return { ok: false, error: "선택하신 서비스를 확인할 수 없습니다. 다시 선택해주세요." };
   }
 
   const supabase = await createSupabaseServerClient();

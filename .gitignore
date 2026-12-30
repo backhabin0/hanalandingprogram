@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 삭제 전 백업 (저장소에 올리지 않음)
+backup_before_delete.json

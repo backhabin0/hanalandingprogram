@@ -77,7 +77,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
         <StatCard label="페이지 조회수" value={summary.pageViews.toLocaleString()} tone="blue" />
         <StatCard label="전화 클릭" value={summary.phoneClicks.toLocaleString()} />
         <StatCard label="카카오 클릭" value={summary.kakaoClicks.toLocaleString()} />
-        <StatCard label="견적 CTA 클릭" value={summary.quoteCtaClicks.toLocaleString()} />
+        <StatCard label="견적 버튼 클릭" value={summary.quoteCtaClicks.toLocaleString()} />
         <StatCard label="상담 신청" value={summary.consultations.toLocaleString()} tone="green" />
         <StatCard label="상담 전환율" value={conversionRate} description="상담 / 조회수" tone="amber" />
       </div>
@@ -116,12 +116,12 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
             <table className="mt-4 w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="border-t border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-400">
-                  <th className="px-6 py-3">업체명</th>
+                  <th className="px-6 py-3">지역</th>
                   <th className="px-6 py-3">조회수</th>
                   <th className="px-6 py-3">전화</th>
                   <th className="px-6 py-3">카카오</th>
-                  <th className="px-6 py-3">제품 CTA</th>
-                  <th className="px-6 py-3">견적 CTA</th>
+                  <th className="px-6 py-3">서비스 버튼</th>
+                  <th className="px-6 py-3">견적 버튼</th>
                   <th className="px-6 py-3">상담</th>
                   <th className="px-6 py-3">전환율</th>
                 </tr>
@@ -159,8 +159,8 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
 
       <Card padded={false} className="mt-6">
         <div className="px-6 pt-6">
-          <h2 className="text-base font-semibold text-slate-900">제품/서비스별 성과</h2>
-          <p className="mt-1 text-sm text-slate-500">제품 CTA 클릭이 많은 순서입니다.</p>
+          <h2 className="text-base font-semibold text-slate-900">서비스별 성과 (예전 기록)</h2>
+          <p className="mt-1 text-sm text-slate-500">서비스 버튼 클릭이 많은 순서입니다.</p>
         </div>
         {productPerformance.length === 0 ? (
           <div className="px-6 py-12 text-center text-sm text-slate-500">해당 기간에 수집된 데이터가 없습니다.</div>
@@ -169,10 +169,10 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
             <table className="mt-4 w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-t border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-400">
-                  <th className="px-6 py-3">제품/서비스명</th>
+                  <th className="px-6 py-3">서비스명</th>
                   <th className="px-6 py-3">소속 페이지</th>
                   <th className="px-6 py-3">유형</th>
-                  <th className="px-6 py-3">제품 CTA 클릭</th>
+                  <th className="px-6 py-3">서비스 버튼 클릭</th>
                   <th className="px-6 py-3">상담</th>
                 </tr>
               </thead>
@@ -180,7 +180,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
                 {productPerformance.map((row) => (
                   <tr key={row.productId}>
                     <td className="px-6 py-3.5 font-medium text-slate-900">
-                      {row.productName ?? <span className="text-slate-400">삭제된 제품/서비스</span>}
+                      {row.productName ?? <span className="text-slate-400">삭제된 서비스</span>}
                     </td>
                     <td className="px-6 py-3.5 text-slate-600">
                       {row.businessName ?? <span className="text-slate-400">삭제된 페이지</span>}

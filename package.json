@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "supabase:check": "node --env-file=.env.local scripts/check-supabase.mjs"
+    "supabase:check": "node --env-file=.env.local scripts/check-supabase.mjs",
+    "backup:check": "node scripts/check-backup.mjs",
+    "seo:check": "node scripts/check-seo.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

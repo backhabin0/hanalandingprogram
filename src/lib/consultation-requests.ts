@@ -14,7 +14,7 @@ export const INQUIRY_TYPES: InquiryType[] = ["consultation", "quote", "product",
 export const INQUIRY_TYPE_LABEL: Record<InquiryType, string> = {
   consultation: "상담 문의",
   quote: "견적 요청",
-  product: "제품 문의",
+  product: "작업 문의",
   service: "서비스 문의",
   other: "기타 문의",
 };
@@ -148,7 +148,7 @@ export function validateConsultationSubmission(
   }
 
   if (input.productId !== null && !isValidUuid(input.productId)) {
-    return { ok: false, error: "잘못된 제품 정보입니다." };
+    return { ok: false, error: "잘못된 서비스 정보입니다." };
   }
 
   if (!input.privacyConsent) {

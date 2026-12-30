@@ -13,20 +13,8 @@ function buildPath(landingPageId: string, segments: string[], extension: string)
   return `landing-pages/${landingPageId}/${segments.join("/")}/${randomUUID()}.${extension}`;
 }
 
-export const buildLogoPath = (landingPageId: string, extension: string) =>
-  buildPath(landingPageId, ["logo"], extension);
-
 export const buildHeroPath = (landingPageId: string, extension: string) =>
   buildPath(landingPageId, ["hero"], extension);
 
-export const buildOgPath = (landingPageId: string, extension: string) =>
-  buildPath(landingPageId, ["og"], extension);
-
-export const buildProductImagePath = (landingPageId: string, productId: string, extension: string) =>
-  buildPath(landingPageId, ["products", productId], extension);
-
 export const buildCaseImagePath = (landingPageId: string, caseId: string, extension: string) =>
   buildPath(landingPageId, ["cases", caseId], extension);
-
-export const buildGalleryImagePath = (landingPageId: string, extension: string) =>
-  buildPath(landingPageId, ["gallery"], extension);

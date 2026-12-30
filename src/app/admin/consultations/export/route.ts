@@ -18,10 +18,10 @@ function formatDateTime(iso: string): string {
 
 const CSV_HEADER = [
   "접수일",
-  "업체명",
+  "지역",
   "slug",
   "문의유형",
-  "제품/서비스",
+  "서비스",
   "이름",
   "전화번호",
   "이메일",
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     c.businessName ?? "삭제된 페이지",
     c.slug ?? "",
     INQUIRY_TYPE_LABEL[c.inquiryType],
-    c.productId ? c.productName ?? "삭제된 제품/서비스" : "",
+    c.productId ? c.productName ?? "삭제된 서비스" : "",
     c.name,
     // Kept as the original string — never parsed as a number, so a leading
     // "0" (010-...) survives untouched.
