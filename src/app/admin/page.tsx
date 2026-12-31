@@ -6,20 +6,22 @@ import { GuideSteps, SetupNotice } from "@/components/admin/GuideSteps";
 import { getSiteBusiness } from "@/lib/drain/business";
 import { missingBusinessFields } from "@/lib/drain/checks";
 import { getAdminDrainRows } from "@/lib/landing-pages";
+import { getPublicDrainIndex } from "@/lib/public-landing-pages";
 import { getConsultationStatusCounts, getRecentConsultationRequests } from "@/lib/consultation-admin";
 import { INQUIRY_TYPE_LABEL } from "@/lib/consultation-requests";
 import { getRecentPageViewCount } from "@/lib/analytics-admin";
 
 export default async function AdminDashboardPage() {
   const { business, setupMissing } = await getSiteBusiness();
-  const [rows, counts, recent, views] = await Promise.all([
+  const [rows, visible, counts, recent, views] = await Promise.all([
     setupMissing ? [] : getAdminDrainRows(),
+    setupMissing ? [] : getPublicDrainIndex(),
     getConsultationStatusCounts(),
     getRecentConsultationRequests(5),
     getRecentPageViewCount(),
   ]);
   const missing = missingBusinessFields(business);
-  const publicCount = rows.filter((p) => p.status === "public").length;
+  const hiddenCount = rows.filter((p) => p.status !== "public").length;
 
   return (
     <div>
@@ -48,8 +50,8 @@ export default async function AdminDashboardPage() {
       )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="공개 지역" value={publicCount} />
-        <StatCard label="비공개 지역" value={rows.length - publicCount} />
+        <StatCard label="보이는 지역" value={visible.length} description={`전체 ${rows.length}개`} />
+        <StatCard label="숨긴 지역" value={hiddenCount} />
         <StatCard label="새 상담" value={counts.new} description={`전체 ${counts.total}건`} />
         <StatCard label="최근 7일 조회수" value={views.toLocaleString()} />
       </div>

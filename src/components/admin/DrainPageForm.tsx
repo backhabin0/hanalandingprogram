@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { FormField, FormSection } from "@/components/admin/FormField";
 import { Input, Select, Textarea } from "@/components/admin/FormControls";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
-import { PageStatusBadge } from "@/components/admin/StatusBadge";
-import { UnpublishButton } from "@/app/admin/pages/UnpublishButton";
+import { HideButton } from "@/app/admin/pages/HideButton";
 import { checkSiteAction, savePageAction, type SiteCheckResult } from "@/app/admin/pages/actions";
 import {
   removeCaseImageAction,
@@ -15,7 +14,7 @@ import {
   uploadCaseImageAction,
   uploadMainImageAction,
 } from "@/app/admin/pages/[id]/edit/image-actions";
-import { resolveSeo, runPublishChecks } from "@/lib/drain/checks";
+import { findBlockedText, missingBusinessFields, pageTexts, resolveSeo, seoHints } from "@/lib/drain/checks";
 import { DESCRIPTION_MAX, DESCRIPTION_MIN, descriptionStatus, textLength } from "@/lib/drain/seo";
 import type { DrainCase, DrainFaq, DrainPage, DrainPageInput, RegionLevel, SiteBusiness } from "@/types/drain";
 import type { LandingPageStatus } from "@/types/landing";
@@ -57,7 +56,8 @@ export function DrainPageForm({
   districts,
   dongs,
   otherTitles,
-  publicChildCount,
+  visibleChildCount,
+  visible,
   siteUrl,
 }: {
   page: DrainPage | null;
@@ -65,14 +65,17 @@ export function DrainPageForm({
   districts: RegionOption[];
   dongs: RegionOption[];
   otherTitles: string[];
-  publicChildCount: number;
+  /** 시·구일 때 손님에게 보이는 하위 동 수. */
+  visibleChildCount: number;
+  /** 저장된 이 페이지가 지금 손님에게 보이는지. */
+  visible: boolean;
   siteUrl: string;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<DrainPageInput>(page ?? { ...EMPTY, regionLevel: districts.length ? "dong" : "district" });
   const [cases, setCases] = useState<Keyed<DrainCase>[]>(() => (page?.cases ?? []).map(keyed));
   const [faqs, setFaqs] = useState<Keyed<DrainFaq>[]>(() => (page?.faqs ?? []).map(keyed));
-  const [status, setStatus] = useState<LandingPageStatus>(page?.status ?? "private");
+  const [status, setStatus] = useState<LandingPageStatus>(page?.status ?? "public");
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -84,8 +87,11 @@ export function DrainPageForm({
 
   const input: DrainPageInput = { ...form, cases: cases.map(unkeyed), faqs: faqs.map(unkeyed) };
   const seo = resolveSeo(input, business, parentName);
-  const checks = runPublishChecks(input, { business, parentName, publicChildCount, otherTitles });
-  const ready = checks.every((c) => c.ok);
+  const hints = seoHints(input, business, { parentName, visibleChildCount, otherTitles });
+  const missingBusiness = missingBusinessFields(business);
+  const blocked = findBlockedText(pageTexts(input, seo));
+  const hidden = status !== "public";
+  const activeFaqCount = business.faqs.filter((f) => f.isActive).length;
   const lengthStatus = descriptionStatus(seo.description);
 
   function touch() {
@@ -106,12 +112,12 @@ export function DrainPageForm({
     touch();
   }
 
-  async function save(publish: boolean) {
+  async function save() {
     setPending(true);
     setResult(null);
     setSiteCheck(null);
     try {
-      const response = await savePageAction(id, input, publish);
+      const response = await savePageAction(id, input);
       if (response.error || !response.page) {
         setResult({ ok: false, message: response.error ?? "저장하지 못했습니다." });
         return;
@@ -128,7 +134,12 @@ export function DrainPageForm({
       setStatus(saved.status);
       setResult({
         ok: true,
-        message: saved.status === "public" ? "저장했습니다. 공개 페이지에 바로 반영됩니다." : "저장했습니다. 아직 비공개입니다.",
+        message:
+          saved.status !== "public"
+            ? "저장했습니다. 숨긴 지역이라 손님에게는 보이지 않습니다."
+            : saved.cases.some((c) => c.isActive)
+              ? "저장했습니다. 손님 화면에 바로 반영됩니다."
+              : "저장했습니다. 사례를 먼저 추가하세요. 사례가 없으면 페이지가 생기지 않습니다.",
       });
       router.refresh();
     } catch {
@@ -257,6 +268,7 @@ export function DrainPageForm({
                 type="button"
                 className="text-sm text-slate-700 underline"
                 onClick={() => {
+                  // 저장된 사례는 지우지 않고 숨기기만 한다.
                   if (item.id) return setCase(item.key, { isActive: !item.isActive });
                   setCases((prev) => prev.filter((c) => c.key !== item.key));
                   touch();
@@ -281,7 +293,16 @@ export function DrainPageForm({
           </button>
         </FormSection>
 
-        <FormSection title="3. 자주 묻는 질문" description="손님이 실제로 묻는 질문과 짧은 답을 적어 주세요.">
+        <FormSection
+          title="3. 이 지역 추가 질문 (선택)"
+          description="공통 질문은 업체 정보 화면에 한 번만 넣으면 모든 지역에 나옵니다. 이 지역에만 필요한 질문이 있을 때만 더 넣어 주세요. 답의 첫 문장에 바로 답을 적어 주세요."
+        >
+          <p className="text-sm text-slate-700">
+            공통 질문 {activeFaqCount}개가 이 페이지에 같이 나옵니다.{" "}
+            <Link href="/admin/settings" className="text-blue-800 underline underline-offset-4">
+              공통 질문 고치기
+            </Link>
+          </p>
           {faqs.map((item, i) => (
             <div key={item.key} className="space-y-3 border-b border-slate-200 pb-6">
               <FormField label={`질문 ${i + 1}${item.isActive ? "" : " (숨김)"}`}>
@@ -372,64 +393,58 @@ export function DrainPageForm({
         </FormSection>
       </div>
 
+
       <aside className="h-fit space-y-5 rounded-lg border border-slate-300 bg-white p-5 xl:sticky xl:top-0">
         <p className="text-sm text-slate-700">
-          지금 상태: <PageStatusBadge status={status} />
-          {dirty && <span className="ml-2 text-slate-600">저장하지 않은 내용이 있습니다.</span>}
+          손님 화면:{" "}
+          {!id ? (
+            <span>새 지역입니다. 저장하면 바로 반영됩니다.</span>
+          ) : hidden ? (
+            <span className="font-medium text-slate-600">숨김 (손님 화면과 sitemap에서 빠져 있습니다)</span>
+          ) : visible ? (
+            <span className="font-medium text-slate-900">보임</span>
+          ) : (
+            <span className="font-medium text-red-700">사례를 먼저 추가하세요</span>
+          )}
+          {dirty && <span className="mt-1 block text-slate-600">저장하지 않은 내용이 있습니다.</span>}
         </p>
 
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">공개 전 체크</h2>
-          <ul className="mt-3 space-y-3 text-sm">
-            {checks.map((check) => (
-              <li key={check.key}>
-                <p className="text-slate-900">
-                  <span className={check.ok ? "font-semibold text-slate-600" : "font-semibold text-red-700"}>
-                    {check.ok ? "통과" : "빠짐"}
-                  </span>{" "}
-                  {check.label}
-                </p>
-                {!check.ok && <p className="mt-0.5 text-slate-600">{check.help}</p>}
-              </li>
-            ))}
-          </ul>
-          <Link href="/admin/settings" className="mt-3 inline-block text-sm text-blue-800 underline underline-offset-4">
-            업체 정보 고치기
-          </Link>
-        </div>
+        {missingBusiness.length > 0 && (
+          <p role="alert" className="text-sm text-red-700">
+            업체 정보 빈칸: {missingBusiness.join(", ")}. 채워야 저장할 수 있습니다.{" "}
+            <Link href="/admin/settings" className="underline underline-offset-4">
+              채우러 가기
+            </Link>
+          </p>
+        )}
+        {blocked && (
+          <p role="alert" className="text-sm text-red-700">
+            {blocked}
+          </p>
+        )}
 
         <div className="space-y-2">
           <button
             type="button"
             disabled={pending}
-            onClick={() => save(false)}
-            className="block w-full rounded border border-slate-500 px-4 py-2.5 font-semibold text-slate-900 disabled:text-slate-400"
+            onClick={save}
+            className="block w-full rounded bg-blue-800 px-4 py-2.5 font-semibold text-white disabled:bg-slate-400"
           >
             {pending ? "처리 중..." : "저장"}
           </button>
-          {status === "private" ? (
-            <>
-              <button
-                type="button"
-                disabled={pending || !ready}
-                onClick={() => save(true)}
-                className="block w-full rounded bg-blue-800 px-4 py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400"
-              >
-                저장하고 공개
-              </button>
-              {!ready && <p className="text-sm text-slate-600">위 체크가 모두 통과하면 공개할 수 있습니다.</p>}
-            </>
-          ) : (
-            id && (
-              <UnpublishButton
-                id={id}
-                onDone={() => {
-                  setStatus("private");
-                  setSiteCheck(null);
-                  setResult({ ok: true, message: "비공개로 바꿨습니다." });
-                }}
-              />
-            )
+          {id && (
+            <HideButton
+              id={id}
+              hidden={hidden}
+              onDone={(nowHidden) => {
+                setStatus(nowHidden ? "private" : "public");
+                setSiteCheck(null);
+                setResult({
+                  ok: true,
+                  message: nowHidden ? "숨겼습니다. 손님 화면과 sitemap에서 빠집니다." : "다시 보이게 했습니다.",
+                });
+              }}
+            />
           )}
         </div>
 
@@ -439,15 +454,36 @@ export function DrainPageForm({
           </p>
         )}
 
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">간단 검색 점검</h2>
+          <p className="mt-0.5 text-xs text-slate-500">안내만 합니다. 저장을 막지 않습니다. 검색 결과는 보장할 수 없습니다.</p>
+          <ul className="mt-3 space-y-2 text-sm">
+            {hints.map((hint) => (
+              <li key={hint.key} className="flex gap-2">
+                <span aria-hidden className={hint.ok ? "text-slate-500" : "text-amber-700"}>
+                  {hint.ok ? "✓" : "!"}
+                </span>
+                <span className={hint.ok ? "text-slate-700" : "text-amber-800"}>{hint.text}</span>
+              </li>
+            ))}
+            <li className="flex gap-2">
+              <span aria-hidden className="text-slate-500">i</span>
+              <span className="text-slate-700">
+                자주 묻는 질문: 공통 {activeFaqCount}개 + 이 지역 {faqs.filter((f) => f.isActive).length}개
+              </span>
+            </li>
+          </ul>
+        </div>
+
         {id && (
           <div className="space-y-2 border-t border-slate-200 pt-4 text-sm">
             <a href={`/preview/${id}`} target="_blank" className="block text-blue-800 underline underline-offset-4">
               저장한 내용 미리보기
             </a>
-            {status === "public" && (
+            {visible && !hidden && (
               <>
                 <a href={`/${form.slug}`} target="_blank" className="block text-blue-800 underline underline-offset-4">
-                  공개 페이지 열기
+                  손님 화면 열기
                 </a>
                 <button type="button" disabled={pending} onClick={checkNow} className={smallButton}>
                   지금 확인하기

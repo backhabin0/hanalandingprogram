@@ -8,10 +8,12 @@ export const SAMPLE_BUSINESS: SiteBusiness = {
   phone: NEEDS_CHECK,
   address: NEEDS_CHECK,
   businessHours: NEEDS_CHECK,
+  openingHours: null,
   kakaoUrl: "",
   representativeName: NEEDS_CHECK,
   businessNumber: NEEDS_CHECK,
   priceBasis: "",
+  faqs: [],
   services: [{ name: `${NEEDS_CHECK} 실제로 하는 서비스`, description: "업체 정보 화면에서 입력한 설명이 여기에 나옵니다." }],
 };
 

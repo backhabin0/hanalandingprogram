@@ -5,6 +5,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSetupMissing } from "@/lib/supabase-errors";
 import type { Database } from "@/lib/supabase/database.types";
 import type { SiteBusiness } from "@/types/drain";
+import { checkOpeningHours } from "./hours";
+import { defaultFaqs } from "./faqs";
 
 type SiteBusinessRow = Database["public"]["Tables"]["site_business"]["Row"];
 
@@ -13,11 +15,13 @@ export const EMPTY_BUSINESS: SiteBusiness = {
   phone: "",
   address: "",
   businessHours: "",
+  openingHours: null,
   kakaoUrl: "",
   representativeName: "",
   businessNumber: "",
   priceBasis: "",
   services: [],
+  faqs: defaultFaqs(),
 };
 
 function mapBusinessRow(row: SiteBusinessRow): SiteBusiness {
@@ -26,6 +30,8 @@ function mapBusinessRow(row: SiteBusinessRow): SiteBusiness {
     phone: row.phone ?? "",
     address: row.address ?? "",
     businessHours: row.business_hours ?? "",
+    // 칸이 아직 없거나(SQL 실행 전) 값이 깨져 있으면 null → 자유 글을 쓴다.
+    openingHours: checkOpeningHours(row.opening_hours ?? null).value,
     kakaoUrl: row.kakao_url ?? "",
     representativeName: row.representative_name ?? "",
     businessNumber: row.business_number ?? "",
@@ -33,6 +39,14 @@ function mapBusinessRow(row: SiteBusinessRow): SiteBusiness {
     services: Array.isArray(row.services)
       ? row.services.map((s) => ({ name: String(s?.name ?? ""), description: String(s?.description ?? "") }))
       : [],
+    // 칸이 없거나(SQL 실행 전) 한 번도 저장하지 않았으면 기본 질문을 쓴다.
+    faqs: Array.isArray(row.faqs)
+      ? row.faqs.map((f) => ({
+          question: String(f?.question ?? ""),
+          answer: String(f?.answer ?? ""),
+          isActive: f?.isActive !== false,
+        }))
+      : defaultFaqs(),
   };
 }
 

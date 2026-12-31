@@ -37,7 +37,8 @@ export async function PageEditor({ page, title }: { page: DrainPage | null; titl
           .filter((r) => r.regionLevel === "dong")
           .map((r) => ({ id: r.id, name: [districtName(r.parentId), r.regionName].filter(Boolean).join(" ") }))}
         otherTitles={others.map((r) => r.seoTitle ?? buildTitle(r.regionName, business.name))}
-        publicChildCount={visible.filter((p) => p.regionLevel === "dong" && p.parentId === page?.id).length}
+        visibleChildCount={visible.filter((p) => p.regionLevel === "dong" && p.parentId === page?.id).length}
+        visible={Boolean(page && visible.some((p) => p.id === page.id))}
         siteUrl={getSiteUrl()}
       />
     </div>

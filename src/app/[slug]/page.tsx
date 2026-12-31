@@ -4,6 +4,7 @@ import { getPublicDrainPage } from "@/lib/public-landing-pages";
 import { getSiteBusiness } from "@/lib/drain/business";
 import { resolveSeo } from "@/lib/drain/checks";
 import { limitDescription } from "@/lib/drain/seo";
+import { pageFaqs } from "@/lib/drain/faqs";
 import { absoluteUrl } from "@/lib/seo/site-url";
 import { buildJsonLd } from "@/lib/seo/structured-data";
 import { StructuredData } from "@/components/landing/StructuredData";
@@ -59,7 +60,7 @@ export default async function PublicDrainPage({ params }: PageProps<"/[slug]">) 
           description: seo.description,
           place: seo.place,
           crumbs: buildCrumbs(page, links),
-          faqs: page.faqs,
+          faqs: pageFaqs(business, page.faqs),
           updatedAt: page.updatedAt,
         })}
       />

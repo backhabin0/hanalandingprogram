@@ -3,6 +3,7 @@ import Link from "next/link";
 import { toTelHref } from "@/lib/utils";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
 import { DEFAULT_PRICE_BASIS, NEEDS_CHECK, buildHeading, placeName } from "@/lib/drain/seo";
+import { pageFaqs } from "@/lib/drain/faqs";
 import type { DrainPage, SiteBusiness } from "@/types/drain";
 import type { PageLinks } from "@/lib/public-landing-pages";
 import type { Crumb } from "@/lib/seo/structured-data";
@@ -66,7 +67,8 @@ export function DrainPageView({
   const place = placeName(page.regionName, page.regionLevel === "dong" ? parentName : null);
   const crumbs = buildCrumbs(page, links);
   const cases = page.cases.filter((c) => c.isActive);
-  const faqs = page.faqs.filter((f) => f.isActive);
+  // 업체 정보의 공통 질문 + 이 지역 추가 질문
+  const faqs = pageFaqs(business, page.faqs);
   const services = business.services.filter((s) => s.name.trim());
 
   return (

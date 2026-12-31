@@ -1,5 +1,6 @@
 import type { DrainFaq, SiteBusiness } from "@/types/drain";
 import { absoluteUrl } from "./site-url";
+import { openingHoursSpecification, openingHoursStrings } from "@/lib/drain/hours";
 
 type Node = Record<string, unknown>;
 
@@ -22,6 +23,13 @@ export function buildPlumberNode(business: SiteBusiness): Node {
     telephone: business.phone,
     url: absoluteUrl("/"),
     address: { "@type": "PostalAddress", streetAddress: business.address, addressCountry: "KR" },
+    // 요일별 입력이 있을 때만 넣는다. 자유 글은 형식이 정해져 있지 않아 넣지 않는다.
+    ...(business.openingHours
+      ? {
+          openingHours: openingHoursStrings(business.openingHours),
+          openingHoursSpecification: openingHoursSpecification(business.openingHours),
+        }
+      : {}),
   };
 }
 

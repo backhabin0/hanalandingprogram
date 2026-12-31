@@ -274,11 +274,18 @@ type SiteBusinessRow = {
   phone: string | null;
   address: string | null;
   business_hours: string | null;
+  /** add_opening_hours.sql 로 추가. 실행 전 DB에는 없다. */
+  opening_hours?: {
+    days: Record<string, { closed: boolean; open: string; close: string }>;
+    holidaysClosed: boolean;
+  } | null;
   kakao_url: string | null;
   representative_name: string | null;
   business_number: string | null;
   price_basis: string | null;
   services: { name: string; description: string }[];
+  /** add_business_faqs.sql 로 추가. null이면 기본 질문을 쓴다. */
+  faqs?: { question: string; answer: string; isActive: boolean }[] | null;
   created_at: string;
   updated_at: string;
 };

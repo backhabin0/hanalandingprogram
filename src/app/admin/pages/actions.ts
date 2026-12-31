@@ -7,8 +7,8 @@ import { SETUP_MISSING_MESSAGE, mapSupabaseError, SAFE_SAVE_ERROR_MESSAGE, logUn
 import { getAdminDrainPage, getAdminDrainRows } from "@/lib/landing-pages";
 import { getPublicDrainIndex, getPublicSitemapEntries } from "@/lib/public-landing-pages";
 import { getSiteBusiness } from "@/lib/drain/business";
-import { failedMessage, resolveSeo, runPublishChecks } from "@/lib/drain/checks";
-import { buildHeading, buildTitle } from "@/lib/drain/seo";
+import { findBlockedText, missingBusinessFields, pageTexts, resolveSeo } from "@/lib/drain/checks";
+import { buildHeading } from "@/lib/drain/seo";
 import { validateSlug } from "@/lib/slug";
 import type { DrainPage, DrainPageInput } from "@/types/drain";
 
@@ -115,11 +115,13 @@ function refreshSite(id?: string) {
 /**
  * 지역 페이지 하나를 저장한다(id가 null이면 새로 만든다).
  *
- * - publish가 true이거나 이미 공개 중이면 "공개 전 체크"를 서버에서 다시 한다.
- * - 새로 공개할 때는 글을 모두 저장한 뒤 마지막에 공개로 바꾼다. 중간에 실패하면 비공개로 남는다.
- * - 사례와 FAQ는 지우지 않는다. 화면에서 뺀 것은 "숨김"으로만 저장된다.
+ * - 저장하면 바로 손님 화면에 반영된다. 따로 "공개" 단계가 없다.
+ *   단, 사례가 없는 동은 페이지가 생기지 않는다(`getPublicDrainIndex`).
+ * - 업체 필수값이 비었거나 쓸 수 없는 문구가 있으면 저장하지 않는다.
+ * - "숨기기"한 지역은 저장해도 숨김 그대로 둔다.
+ * - 사례는 지우지 않는다. 화면에서 숨긴 것은 "숨김"으로만 저장된다.
  */
-export async function savePageAction(id: string | null, raw: DrainPageInput, publish: boolean): Promise<SavePageResult> {
+export async function savePageAction(id: string | null, raw: DrainPageInput): Promise<SavePageResult> {
   await requireUser();
   if (id !== null && !UUID.test(id)) return { error: "페이지를 찾을 수 없습니다." };
 
@@ -150,24 +152,13 @@ export async function savePageAction(id: string | null, raw: DrainPageInput, pub
     const dongIds = new Set(rows.filter((r) => r.regionLevel === "dong" && r.id !== id).map((r) => r.id));
     input.neighborIds = input.neighborIds.filter((n) => dongIds.has(n));
 
-    if (publish || current?.status === "public") {
-      const visible = await getPublicDrainIndex();
-      const message = failedMessage(
-        runPublishChecks(input, {
-          business,
-          parentName,
-          publicChildCount: visible.filter((p) => p.parentId === id && p.regionLevel === "dong").length,
-          otherTitles: rows.filter((r) => r.id !== id).map((r) => r.seoTitle ?? buildTitle(r.regionName, business.name)),
-        })
-      );
-      if (message) {
-        return {
-          error: publish ? message : `공개 중인 페이지라 저장하지 않았습니다. ${message} 고치는 동안 숨기려면 "비공개로 바꾸기"를 눌러 주세요.`,
-        };
-      }
-    }
+    const missing = missingBusinessFields(business);
+    if (missing.length > 0) return { error: `업체 정보를 먼저 채워 주세요: ${missing.join(", ")}. 저장하지 않았습니다.` };
 
     const seo = resolveSeo(input, business, parentName);
+    const blocked = findBlockedText(pageTexts(input, seo));
+    if (blocked) return { error: `${blocked} 저장하지 않았습니다.` };
+
     const fields = {
       page_kind: "drain",
       region_level: input.regionLevel,
@@ -193,7 +184,8 @@ export async function savePageAction(id: string | null, raw: DrainPageInput, pub
     } else {
       const { data, error } = await supabase
         .from("landing_pages")
-        .insert({ ...fields, slug: input.slug, status: "private" })
+        // 새 지역은 저장하면 바로 보인다. 사례가 없으면 페이지는 아직 생기지 않는다.
+        .insert({ ...fields, slug: input.slug, status: "public" })
         .select("id")
         .single();
       if (error) {
@@ -249,11 +241,6 @@ export async function savePageAction(id: string | null, raw: DrainPageInput, pub
       }
     }
 
-    if (publish) {
-      const { error } = await supabase.from("landing_pages").update({ status: "public" }).eq("id", pageId);
-      if (error) return partial(mapSupabaseError(error));
-    }
-
     refreshSite(pageId);
     const page = await getAdminDrainPage(pageId);
     return page ? { error: null, page } : { error: SAFE_SAVE_ERROR_MESSAGE };
@@ -263,16 +250,32 @@ export async function savePageAction(id: string | null, raw: DrainPageInput, pub
   }
 }
 
-export async function unpublishPageAction(id: string): Promise<{ error: string | null }> {
+/**
+ * 지역 숨기기와 다시 보이기. 지우지 않는다.
+ * 숨기면 손님 화면, 내부 링크, sitemap에서 모두 빠진다.
+ * 다시 보이게 할 때는 저장할 때와 같은 규칙으로 한 번 더 확인한다.
+ */
+export async function setPageHiddenAction(id: string, hidden: boolean): Promise<{ error: string | null }> {
   await requireUser();
+  if (!UUID.test(id)) return { error: "페이지를 찾을 수 없습니다." };
   const supabase = await createSupabaseServerClient();
   try {
-    const { error } = await supabase.from("landing_pages").update({ status: "private" }).eq("id", id);
+    if (!hidden) {
+      const [page, rows, { business }] = await Promise.all([getAdminDrainPage(id), getAdminDrainRows(), getSiteBusiness()]);
+      if (!page) return { error: "하수구 지역 페이지만 다시 보이게 할 수 있습니다." };
+      const missing = missingBusinessFields(business);
+      if (missing.length > 0) return { error: `업체 정보를 먼저 채워 주세요: ${missing.join(", ")}.` };
+      const parentName = rows.find((r) => r.id === page.parentId)?.regionName ?? null;
+      const blocked = findBlockedText(pageTexts(page, resolveSeo(page, business, parentName)));
+      if (blocked) return { error: `${blocked} 고친 뒤에 다시 눌러 주세요.` };
+    }
+    const query = supabase.from("landing_pages").update({ status: hidden ? "private" : "public" }).eq("id", id);
+    const { error } = hidden ? await query : await query.eq("page_kind", "drain");
     if (error) return { error: mapSupabaseError(error) };
     refreshSite(id);
     return { error: null };
   } catch (err) {
-    logUnexpectedSaveError("unpublishPageAction", err);
+    logUnexpectedSaveError("setPageHiddenAction", err);
     return { error: SAFE_SAVE_ERROR_MESSAGE };
   }
 }

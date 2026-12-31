@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { toTelHref } from "@/lib/utils";
 import { NEEDS_CHECK } from "@/lib/drain/seo";
+import { businessHoursText } from "@/lib/drain/hours";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
 import type { SiteBusiness } from "@/types/drain";
 
@@ -38,7 +39,7 @@ export function BusinessInfo({ business }: { business: SiteBusiness }) {
     ["상호", business.name || NEEDS_CHECK],
     ["전화", business.phone || NEEDS_CHECK],
     ["주소", business.address || NEEDS_CHECK],
-    ["영업시간", business.businessHours || NEEDS_CHECK],
+    ["영업시간", businessHoursText(business) || NEEDS_CHECK],
     ["대표", business.representativeName],
     ["사업자등록번호", business.businessNumber],
   ];

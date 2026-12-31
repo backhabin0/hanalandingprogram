@@ -1,4 +1,12 @@
 import type { LandingPageStatus } from "./landing";
+import type { OpeningHours } from "@/lib/drain/hours";
+
+/** 모든 지역 페이지에 같이 나오는 질문. 업체 정보 화면에서 고친다. */
+export interface BusinessFaq {
+  question: string;
+  answer: string;
+  isActive: boolean;
+}
 
 export interface BusinessService {
   name: string;
@@ -10,13 +18,18 @@ export interface SiteBusiness {
   name: string;
   phone: string;
   address: string;
+  /** 예전 방식의 자유 글. 요일별 입력(openingHours)이 없을 때만 화면에 나온다. */
   businessHours: string;
+  /** 요일별 영업시간. null이면 자유 글을 쓴다. */
+  openingHours: OpeningHours | null;
   kakaoUrl: string;
   representativeName: string;
   businessNumber: string;
   /** 비워 두면 "현장 확인 후 안내" 문구를 쓴다. */
   priceBasis: string;
   services: BusinessService[];
+  /** 공통 질문. DB에 아직 없으면 기본 질문 5개. */
+  faqs: BusinessFaq[];
 }
 
 /** district = 시·구, dong = 동 */
