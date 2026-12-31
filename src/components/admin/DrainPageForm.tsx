@@ -14,7 +14,15 @@ import {
   uploadCaseImageAction,
   uploadMainImageAction,
 } from "@/app/admin/pages/[id]/edit/image-actions";
-import { findBlockedText, missingBusinessFields, pageTexts, resolveSeo, seoHints } from "@/lib/drain/checks";
+import {
+  TITLE_RECOMMENDED,
+  findBlockedText,
+  missingBusinessFields,
+  pageTexts,
+  resolveSeo,
+  seoHints,
+  titleWordsNotInContent,
+} from "@/lib/drain/checks";
 import { DESCRIPTION_MAX, DESCRIPTION_MIN, descriptionStatus, textLength } from "@/lib/drain/seo";
 import type { DrainCase, DrainFaq, DrainPage, DrainPageInput, RegionLevel, SiteBusiness } from "@/types/drain";
 import type { LandingPageStatus } from "@/types/landing";
@@ -90,6 +98,7 @@ export function DrainPageForm({
   const hints = seoHints(input, business, { parentName, visibleChildCount, otherTitles });
   const missingBusiness = missingBusinessFields(business);
   const blocked = findBlockedText(pageTexts(input, seo));
+  const titleUnmatched = titleWordsNotInContent(seo.title, input, business, parentName);
   const hidden = status !== "public";
   const activeFaqCount = business.faqs.filter((f) => f.isActive).length;
   const lengthStatus = descriptionStatus(seo.description);
@@ -363,9 +372,16 @@ export function DrainPageForm({
         </FormSection>
 
         <FormSection title="5. 검색에 보이는 글" description="기본값이 자동으로 채워집니다. 필요할 때만 고치세요.">
-          <FormField label="검색 제목(브라우저 탭에 보이는 글)" hint={`${textLength(seo.title)}자`}>
+          <FormField
+            label="검색 제목(브라우저 탭에 보이는 글)"
+            hint={`${textLength(seo.title.trim())}자 (${TITLE_RECOMMENDED}자 안팎 권장, 막지 않습니다). 기본 제목을 지우고 원하는 문장으로 바꿔도 됩니다. 예: "익산 하수구 막힘 뚫음"`}
+          >
             <Input value={seo.title} maxLength={100} onChange={(e) => set("seoTitle", e.target.value)} />
           </FormField>
+          <p className="text-sm text-amber-800">
+            제목에 쓴 서비스가 업체 정보의 서비스 목록과 이 지역 사례에 있는지 확인하세요.
+            {titleUnmatched.length > 0 && <> 지금 확인할 말: {titleUnmatched.map((w) => `"${w}"`).join(", ")}</>}
+          </p>
           {form.seoTitle !== null && (
             <button type="button" className="text-sm text-slate-700 underline" onClick={() => set("seoTitle", null)}>
               제목을 자동으로 되돌리기

@@ -113,6 +113,46 @@ export interface HintContext {
   otherTitles: string[];
 }
 
+/** 검색 제목 권장 길이. 막지 않고 안내만 한다. */
+export const TITLE_RECOMMENDED = 30;
+const TITLE_RANGE = { min: 15, max: 40 } as const;
+
+/** 기본 제목에 원래 들어가는 말. 서비스 확인에서 뺀다. */
+const TITLE_GENERIC_WORDS = new Set(["하수구", "막힘", "뚫음", "배관", "전문", "업체", "출동", "작업"]);
+
+/**
+ * 제목에 쓴 말 중 서비스 목록과 보이는 사례 어디에도 없는 말.
+ * 지역 이름(앞부분만 쓴 "익산"도), 상호, 기본 제목 단어는 뺀다. 안내용이라 대략 맞추면 된다.
+ */
+export function titleWordsNotInContent(
+  title: string,
+  input: DrainPageInput,
+  business: SiteBusiness,
+  parentName: string | null
+): string[] {
+  const places = [input.regionName, parentName ?? ""].map((v) => v.trim()).filter(Boolean);
+  const nameWords = business.name.split(/\s+/).filter(Boolean);
+  const content = [
+    ...business.services.flatMap((s) => [s.name, s.description]),
+    ...input.cases.filter((c) => c.isActive).flatMap((c) => [c.title, c.description]),
+  ].join(" ");
+  const serviceNames = business.services.map((s) => s.name.trim()).filter((n) => n.length >= 2);
+
+  const words = title
+    .split(/[\s|·,/()\-–—:]+/)
+    .map((w) => w.trim())
+    .filter((w) => [...w].length >= 2);
+
+  return [...new Set(words)].filter((word) => {
+    if (TITLE_GENERIC_WORDS.has(word)) return false;
+    if (places.some((p) => p.startsWith(word) || word.startsWith(p))) return false;
+    if (nameWords.includes(word) || business.name.trim() === word) return false;
+    if (content.includes(word)) return false;
+    if (serviceNames.some((n) => word.includes(n))) return false;
+    return true;
+  });
+}
+
 /** 입력 화면 옆에 보여 줄 간단한 검색 점검. 저장을 막지 않는다. */
 export function seoHints(input: DrainPageInput, business: SiteBusiness, context: HintContext): SeoHint[] {
   const { title, description } = resolveSeo(input, business, context.parentName);
@@ -123,8 +163,24 @@ export function seoHints(input: DrainPageInput, business: SiteBusiness, context:
   const photoWithoutAlt =
     (Boolean(input.mainImageUrl) && !input.mainImageAlt.trim()) ||
     input.cases.some((c) => c.isActive && c.imageUrl && !c.imageAlt.trim());
+  const titleLength = textLength(title.trim());
+  const titleLengthOk = titleLength >= TITLE_RANGE.min && titleLength <= TITLE_RANGE.max;
+  const unmatched = titleWordsNotInContent(title, input, business, context.parentName);
 
   return [
+    {
+      key: "titleLength",
+      ok: titleLengthOk,
+      text: `검색 제목 ${titleLength}자 (${TITLE_RECOMMENDED}자 안팎을 권장합니다)`,
+    },
+    {
+      key: "titleService",
+      ok: unmatched.length === 0,
+      text:
+        unmatched.length === 0
+          ? "제목에 쓴 말이 서비스 목록이나 사례에 있습니다."
+          : `제목의 "${unmatched.join('", "')}"이(가) 서비스 목록이나 사례에 없습니다. 실제로 하는 작업인지 확인하세요.`,
+    },
     {
       key: "cases",
       ok: hasCases,
